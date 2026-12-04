@@ -229,6 +229,43 @@ fun ProfileScreen(
                 )
             }
 
+            Spacer(Modifier.height(16.dp))
+
+            // Followers & Following Count Bar
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${state.user?.followers?.size ?: 0}",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PrimaryNavy
+                        )
+                        Text("Followers", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Box(modifier = Modifier.height(28.dp).width(1.dp).background(Color.LightGray))
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${state.user?.following?.size ?: 0}",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = GlobeBlue
+                        )
+                        Text("Following", fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
 
             // Avatar / Theme Selector
@@ -285,6 +322,7 @@ fun ProfileScreen(
                                 if (!uploadedUrl.isNullOrBlank()) {
                                     avatarUrl = uploadedUrl
                                     customImageInput = uploadedUrl
+                                    vm.save(name.trim(), country.trim(), course.trim(), uploadedUrl)
                                 }
                             }
                         }

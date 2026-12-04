@@ -2,7 +2,9 @@ package com.globalcampus.support.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
@@ -33,6 +35,7 @@ import com.globalcampus.support.ui.community.CommunityScreen
 import com.globalcampus.support.ui.community.PostDetailScreen
 import com.globalcampus.support.ui.components.GlobalCampusBottomBar
 import com.globalcampus.support.ui.components.GlobalCampusTopBar
+import com.globalcampus.support.ui.components.StudentAvatar
 import com.globalcampus.support.ui.doc.DocExplainerScreen
 import com.globalcampus.support.ui.events.EventsScreen
 import com.globalcampus.support.ui.help.HelpScreen
@@ -51,6 +54,7 @@ import com.globalcampus.support.ui.theme.SecondaryRoyalBlue
 import com.globalcampus.support.ui.tools.PhrasebookScreen
 import com.globalcampus.support.ui.tools.VisaToolsScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 private val BOTTOM_TABS = setOf(
     Routes.HOME,
@@ -72,6 +76,21 @@ fun NavGraph() {
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    var userAvatarUrl by remember { mutableStateOf("") }
+
+    DisposableEffect(auth.currentUser?.uid) {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) return@DisposableEffect onDispose {}
+
+        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+        val listener = db.collection("users").document(uid).addSnapshotListener { snap, err ->
+            if (err == null && snap != null && snap.exists()) {
+                val a = snap.getString("avatarUrl")
+                if (!a.isNullOrBlank()) userAvatarUrl = a
+            }
+        }
+        onDispose { listener.remove() }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -80,25 +99,27 @@ fun NavGraph() {
             ModalDrawerSheet(
                 drawerContainerColor = MaterialTheme.colorScheme.surface
             ) {
-                // Side Bar Drawer Header
-                Box(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(listOf(PrimaryNavy, SecondaryRoyalBlue))
-                        )
-                        .padding(24.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
                 ) {
+                    // Side Bar Drawer Header
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(listOf(PrimaryNavy, SecondaryRoyalBlue))
+                            )
+                            .padding(24.dp)
+                    ) {
                     Column {
-                        Box(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("🌍", fontSize = 28.sp)
-                        }
+                        StudentAvatar(
+                            avatarUrl = userAvatarUrl,
+                            name = auth.currentUser?.email ?: "Student",
+                            size = 50.dp,
+                            showOnlineStatus = true
+                        )
                         Spacer(Modifier.height(12.dp))
                         Text(
                             "LPU GlobalCampus",
@@ -255,6 +276,7 @@ fun NavGraph() {
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
                 Spacer(Modifier.height(16.dp))
+                }
             }
         }
     ) {
@@ -263,6 +285,7 @@ fun NavGraph() {
                 if (showBottomBar) {
                     GlobalCampusTopBar(
                         title = "LPU GlobalCampus",
+                        avatarUrl = userAvatarUrl,
                         onMenuClick = { scope.launch { drawerState.open() } },
                         onAiClick = { navController.navigate(Routes.CHAT) },
                         onNotificationClick = { navController.navigate("notifications") }

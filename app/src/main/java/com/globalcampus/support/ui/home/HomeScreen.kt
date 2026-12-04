@@ -37,6 +37,7 @@ import com.globalcampus.support.ui.components.SearchField
 import com.globalcampus.support.ui.components.SectionHeader
 import com.globalcampus.support.ui.components.StudentAvatar
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.tasks.await
 import kotlin.math.sin
 
 // --- LOGO THEME COLORS ---
@@ -67,6 +68,24 @@ fun HomeScreen(
     val auth = AuthRepository()
     val user = auth.currentUser
     var searchQuery by remember { mutableStateOf("") }
+    var userAvatarUrl by remember { mutableStateOf("") }
+    var userName by remember { mutableStateOf("Student") }
+
+    DisposableEffect(user?.uid) {
+        val uid = user?.uid
+        if (uid.isNullOrBlank()) return@DisposableEffect onDispose {}
+
+        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+        val listener = db.collection("users").document(uid).addSnapshotListener { snap, err ->
+            if (err == null && snap != null && snap.exists()) {
+                val a = snap.getString("avatarUrl")
+                val n = snap.getString("name")
+                if (!a.isNullOrBlank()) userAvatarUrl = a
+                if (!n.isNullOrBlank()) userName = n
+            }
+        }
+        onDispose { listener.remove() }
+    }
 
     // Master infinite transition for ambient motion
     val infiniteTransition = rememberInfiniteTransition(label = "masterTransition")
@@ -206,7 +225,7 @@ fun HomeScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         AnimatedContent(
-                            targetState = "Hello, Student",
+                            targetState = if (userName.isNotBlank() && userName != "Student") "Hello, $userName" else "Hello, Student",
                             transitionSpec = {
                                 (fadeIn(tween(800)) + slideInHorizontally { -it / 2 }) togetherWith
                                         fadeOut(tween(400))
@@ -215,7 +234,7 @@ fun HomeScreen(
                         ) { text ->
                             Text(
                                 text = text,
-                                fontSize = 22.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1
@@ -223,7 +242,7 @@ fun HomeScreen(
                         }
                         Text(
                             text = user?.email ?: "LPU International Hub",
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             color = LogoBlue,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1
@@ -231,7 +250,9 @@ fun HomeScreen(
                     }
                 }
 
-                // Pulsing online avatar
+                // Pulsing online avatar with User's Uploaded Profile Photo
+                var showFullImageDialog by remember { mutableStateOf(false) }
+
                 val avatarScale by infiniteTransition.animateFloat(
                     initialValue = 1f, targetValue = 1.08f,
                     animationSpec = infiniteRepeatable(tween(1800, easing = EaseInOutSine), RepeatMode.Reverse),
@@ -243,10 +264,54 @@ fun HomeScreen(
                         .shadow(12.dp, CircleShape, spotColor = LogoOrange)
                 ) {
                     StudentAvatar(
-                        avatarUrl = "",
-                        name = user?.email ?: "Student",
+                        avatarUrl = userAvatarUrl,
+                        name = if (userName.isNotBlank()) userName else (user?.email ?: "Student"),
                         size = 50.dp,
-                        showOnlineStatus = true
+                        showOnlineStatus = true,
+                        onClick = { showFullImageDialog = true }
+                    )
+                }
+
+                if (showFullImageDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showFullImageDialog = false },
+                        title = {
+                            Text(
+                                if (userName.isNotBlank()) "$userName's Profile Photo" else "Profile Photo",
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        text = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(280.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.Black),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (userAvatarUrl.startsWith("http")) {
+                                    coil.compose.AsyncImage(
+                                        model = userAvatarUrl,
+                                        contentDescription = "Full Profile Photo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    StudentAvatar(
+                                        avatarUrl = userAvatarUrl,
+                                        name = userName,
+                                        size = 120.dp
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showFullImageDialog = false }) {
+                                Text("Close", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        shape = RoundedCornerShape(24.dp)
                     )
                 }
             }

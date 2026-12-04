@@ -13,43 +13,43 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val LightColors = lightColorScheme(
-    primary = PrimaryNavy,
+    primary = VibrantOrange,
     onPrimary = Color.White,
-    primaryContainer = HighlightSkyBlue,
-    onPrimaryContainer = PrimaryNavy,
-    secondary = SecondaryRoyalBlue,
+    primaryContainer = SoftOrangeTint,
+    onPrimaryContainer = VibrantOrange,
+    secondary = CharcoalSlate,
     onSecondary = Color.White,
-    secondaryContainer = HighlightSkyBlue,
-    onSecondaryContainer = SecondaryRoyalBlue,
-    tertiary = AccentTeal,
+    secondaryContainer = SoftOrangeTint,
+    onSecondaryContainer = CharcoalSlate,
+    tertiary = AccentGreen,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFCCFBF1),
-    onTertiaryContainer = Color(0xFF0F766E),
+    tertiaryContainer = Color(0xFFD1FAE5),
+    onTertiaryContainer = Color(0xFF065F46),
     background = BackgroundLight,
     surface = SurfaceLight,
     onBackground = TextPrimaryLight,
     onSurface = TextPrimaryLight,
-    surfaceVariant = Color(0xFFEDF2F7),
+    surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = TextSecondaryLight,
     error = ErrorRed,
     onError = Color.White
 )
 
 private val DarkColors = darkColorScheme(
-    primary = SecondaryRoyalBlue,
+    primary = VibrantOrange,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1E3A8A),
-    onPrimaryContainer = Color(0xFFDBEAFE),
-    secondary = AccentTeal,
-    onSecondary = Color.Black,
-    secondaryContainer = Color(0xFF115E59),
-    onSecondaryContainer = Color(0xFFCCFBF1),
-    tertiary = AccentTeal,
+    primaryContainer = Color(0xFF334155),
+    onPrimaryContainer = SoftOrangeTint,
+    secondary = CharcoalSlate,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF1E293B),
+    onSecondaryContainer = Color.White,
+    tertiary = AccentGreen,
     background = BackgroundDark,
     surface = SurfaceDark,
     onBackground = TextPrimaryDark,
     onSurface = TextPrimaryDark,
-    surfaceVariant = Color(0xFF24334A),
+    surfaceVariant = Color(0xFF1E293B),
     onSurfaceVariant = TextSecondaryDark,
     error = ErrorRed,
     onError = Color.White
@@ -62,7 +62,6 @@ fun GlobalCampusTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColors else LightColors
 
-    // Tint the system status bar to match the theme
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

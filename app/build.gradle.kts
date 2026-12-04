@@ -31,6 +31,7 @@ android {
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", "\"$cloudName\"")
         buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", "\"$uploadPreset\"")
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
+        buildConfigField("String", "GEMINI_MODEL", "\"${localProperties.getProperty("GEMINI_MODEL") ?: "gemini-3.5-flash-lite"}\"")
         buildConfigField("String", "AGORA_APP_ID", "\"${localProperties.getProperty("AGORA_APP_ID") ?: ""}\"")
         buildConfigField("String", "AGORA_TEMP_TOKEN", "\"${localProperties.getProperty("AGORA_TEMP_TOKEN") ?: ""}\"")
         buildConfigField("String", "AGORA_CHANNEL_NAME", "\"${localProperties.getProperty("AGORA_CHANNEL_NAME") ?: "Test"}\"")

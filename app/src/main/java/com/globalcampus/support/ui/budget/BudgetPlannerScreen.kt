@@ -17,65 +17,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.globalcampus.support.data.model.ExpenseItem
-import com.globalcampus.support.data.repository.BudgetRepository
 import com.globalcampus.support.ui.components.CategoryChip
-import com.globalcampus.support.ui.components.PrimaryButton
 import com.globalcampus.support.ui.theme.PrimaryNavy
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
-// Brand Colors
 val LpuOrange = Color(0xFFF37021)
 val GlobeBlue = Color(0xFF1E88E5)
-
-data class BudgetState(
-    val loading: Boolean = true,
-    val monthlyLimit: Double = 15000.0,
-    val expenses: List<ExpenseItem> = emptyList(),
-    val adding: Boolean = false
-) {
-    val totalSpent: Double get() = expenses.sumOf { it.amount }
-    val remaining: Double get() = monthlyLimit - totalSpent
-}
-
-class BudgetViewModel : ViewModel() {
-    private val repo = BudgetRepository()
-    private val _state = MutableStateFlow(BudgetState())
-    val state: StateFlow<BudgetState> = _state
-
-    init { load() }
-
-    fun load() {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true)
-            val res = repo.getExpenses()
-            _state.value = _state.value.copy(loading = false, expenses = res.getOrDefault(emptyList()))
-        }
-    }
-
-    fun addExpense(title: String, amount: Double, category: String) {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(adding = true)
-            repo.addExpense(title, amount, category)
-            _state.value = _state.value.copy(adding = false)
-            load()
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,10 +40,18 @@ fun BudgetPlannerScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            kotlinx.coroutines.delay(1500)
+            vm.clearMessage()
+        }
+    }
 
     val progress = (state.totalSpent / state.monthlyLimit).coerceIn(0.0, 1.0).toFloat()
 
-    // Animated progress bar
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
         animationSpec = tween(1000, easing = FastOutSlowInEasing),
@@ -118,6 +81,7 @@ fun BudgetPlannerScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background
     ) { pad ->
         Column(
@@ -143,11 +107,10 @@ fun BudgetPlannerScreen(
                         )
                         .padding(20.dp)
                 ) {
-                    // Decorative background circles
                     Box(Modifier.size(100.dp).offset(x = 200.dp, y = (-20).dp).background(Color.White.copy(alpha = 0.05f), CircleShape))
 
                     Column {
-                        Text("Total Monthly Budget", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text("Total Monthly Budget Target", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(
                             "₹${NumberFormat.getNumberInstance(Locale("en", "IN")).format(state.monthlyLimit)}",
                             color = Color.White,
@@ -178,7 +141,6 @@ fun BudgetPlannerScreen(
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Custom Animated Progress Bar
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -208,6 +170,10 @@ fun BudgetPlannerScreen(
             // Interactive Quick Budget Calculator & Goal Setter
             var isCalculatorExpanded by remember { mutableStateOf(false) }
             var customLimitInput by remember { mutableStateOf(state.monthlyLimit.toInt().toString()) }
+
+            LaunchedEffect(state.monthlyLimit) {
+                customLimitInput = state.monthlyLimit.toInt().toString()
+            }
 
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -245,7 +211,8 @@ fun BudgetPlannerScreen(
                             Button(
                                 onClick = {
                                     val newLimit = customLimitInput.toDoubleOrNull() ?: 15000.0
-                                    // Update limit in view model state
+                                    vm.saveGoal(newLimit)
+                                    isCalculatorExpanded = false
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = GlobeBlue),
                                 modifier = Modifier.weight(1f)
@@ -254,11 +221,12 @@ fun BudgetPlannerScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    vm.saveGoal(15000.0)
                                     customLimitInput = "15000"
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Reset")
+                                Text("Reset Goal")
                             }
                         }
                     }
@@ -266,7 +234,14 @@ fun BudgetPlannerScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Text("Recent Expenses", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PrimaryNavy)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Recent Expenses", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PrimaryNavy)
+                Text("${state.expenses.size} Items", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GlobeBlue)
+            }
             Spacer(Modifier.height(12.dp))
 
             if (state.loading) {
@@ -280,7 +255,6 @@ fun BudgetPlannerScreen(
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
                     items(state.expenses, key = { it.id }) { item ->
-                        // Determine icon based on category
                         val icon = when(item.category.lowercase()) {
                             "food" -> Icons.Default.Restaurant
                             "housing" -> Icons.Default.Home
@@ -289,40 +263,70 @@ fun BudgetPlannerScreen(
                             else -> Icons.Default.SportsEsports
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    vm.deleteExpense(item.id)
+                                    true
+                                } else false
+                            }
+                        )
+
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            backgroundContent = {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(GlobeBlue.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color.Red.copy(0.2f))
+                                        .padding(horizontal = 20.dp),
+                                    contentAlignment = Alignment.CenterEnd
                                 ) {
-                                    Icon(icon, null, tint = GlobeBlue, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.Delete, "Delete", tint = Color.Red)
                                 }
+                            }
+                        ) {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(GlobeBlue.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(icon, null, tint = GlobeBlue, modifier = Modifier.size(20.dp))
+                                    }
 
-                                Spacer(Modifier.width(14.dp))
+                                    Spacer(Modifier.width(14.dp))
 
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryNavy)
-                                    Text(item.category, fontSize = 12.sp, color = LpuOrange, fontWeight = FontWeight.SemiBold)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryNavy)
+                                        Text(item.category, fontSize = 12.sp, color = LpuOrange, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            "- ₹${item.amount.toInt()}",
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 16.sp,
+                                            color = Color(0xFFEF4444)
+                                        )
+                                        IconButton(onClick = { vm.deleteExpense(item.id) }) {
+                                            Icon(Icons.Default.DeleteOutline, "Delete Expense", tint = Color.Gray, modifier = Modifier.size(20.dp))
+                                        }
+                                    }
                                 }
-                                Text(
-                                    "- ₹${item.amount.toInt()}",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 16.sp,
-                                    color = Color(0xFFEF4444)
-                                )
                             }
                         }
                     }
@@ -331,7 +335,6 @@ fun BudgetPlannerScreen(
         }
     }
 
-    // Animated Dialog for adding expense
     AnimatedVisibility(
         visible = showAddDialog,
         enter = fadeIn() + scaleIn(initialScale = 0.9f),

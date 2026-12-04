@@ -4,6 +4,7 @@ import com.globalcampus.support.data.model.AppNotification
 import com.globalcampus.support.data.model.BuddyProfile
 import com.globalcampus.support.data.model.BuddyRequest
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
@@ -12,53 +13,6 @@ class BuddyRepository {
     private val auth = FirebaseAuth.getInstance()
     private val uid get() = auth.currentUser?.uid ?: ""
 
-    private val sampleBuddies = listOf(
-        BuddyProfile(
-            uid = "b1",
-            name = "Amina Al-Mansoor",
-            regdNo = "12204859",
-            country = "Nigeria",
-            course = "B.Tech CSE",
-            languages = listOf("English", "Hausa"),
-            interests = listOf("Coding", "Football", "Music"),
-            avatarUrl = "https://i.pravatar.cc/150?img=1",
-            bio = "Looking for study partners in CSE Block 34!"
-        ),
-        BuddyProfile(
-            uid = "b2",
-            name = "David Nguyen",
-            regdNo = "12218940",
-            country = "Vietnam",
-            course = "MBA",
-            languages = listOf("English", "Vietnamese"),
-            interests = listOf("Badminton", "Photography", "Travel"),
-            avatarUrl = "https://i.pravatar.cc/150?img=2",
-            bio = "Excited to explore Punjab & university sports!"
-        ),
-        BuddyProfile(
-            uid = "b3",
-            name = "Sonia Sharma",
-            regdNo = "12209312",
-            country = "Nepal",
-            course = "B.Pharm",
-            languages = listOf("English", "Nepali", "Hindi"),
-            interests = listOf("Dancing", "Reading", "Cooking"),
-            avatarUrl = "https://i.pravatar.cc/150?img=3",
-            bio = "Happy to guide new international arrivals!"
-        ),
-        BuddyProfile(
-            uid = "b4",
-            name = "Kwame Mensah",
-            regdNo = "12210492",
-            country = "Ghana",
-            course = "BCA",
-            languages = listOf("English", "Twi"),
-            interests = listOf("Basketball", "Tech", "Gaming"),
-            avatarUrl = "https://i.pravatar.cc/150?img=4",
-            bio = "LPU Basketball team player. Connect anytime!"
-        )
-    )
-
     suspend fun getBuddyProfiles(): Result<List<BuddyProfile>> {
         return try {
             val snap = db.collection("users").get().await()
@@ -66,15 +20,20 @@ class BuddyRepository {
                 val u = doc.toObject(BuddyProfile::class.java)?.copy(uid = doc.id)
                 if (u != null && u.uid != uid && u.name.isNotBlank()) u else null
             }
-            if (list.isEmpty()) Result.success(sampleBuddies) else Result.success(list)
-        } catch (_: Exception) { Result.success(sampleBuddies) }
+            Result.success(list)
+        } catch (e: Exception) { Result.failure(e) }
     }
 
     suspend fun sendBuddyRequest(receiverUid: String): Result<Unit> {
         return try {
             val ref = db.collection("buddy_requests").document()
             val senderEmail = auth.currentUser?.email?.substringBefore("@") ?: "Student"
-            val req = BuddyRequest(id = ref.id, senderUid = uid, receiverUid = receiverUid)
+            val req = BuddyRequest(
+                id = ref.id,
+                senderUid = uid,
+                receiverUid = receiverUid,
+                status = "pending"
+            )
             ref.set(req).await()
 
             // Dispatch Notification to Target Receiver
@@ -83,8 +42,9 @@ class BuddyRepository {
                 id = notifRef.id,
                 userId = receiverUid,
                 title = "Buddy Connection Request",
-                message = "$senderEmail wants to connect as a Buddy. Tap Accept below!",
+                message = "$senderEmail sent you a Buddy request. Tap Accept below!",
                 isRead = false,
+                requestSenderUid = uid,
                 timestamp = System.currentTimeMillis()
             )
             notifRef.set(notif).await()
@@ -92,4 +52,44 @@ class BuddyRepository {
             Result.success(Unit)
         } catch (e: Exception) { Result.failure(e) }
     }
+
+    suspend fun acceptBuddyConnection(senderUid: String): Result<Unit> = try {
+        if (uid.isNotBlank() && senderUid.isNotBlank()) {
+            // User B (receiver / acceptor = 'uid'): gains 1 follower (User A) and 1 following (User A)
+            db.collection("users").document(uid).update(
+                "followers", FieldValue.arrayUnion(senderUid),
+                "following", FieldValue.arrayUnion(senderUid)
+            ).await()
+
+            // User A (sender / requested user = 'senderUid'): gains 1 following (User B) and 1 follower (User B)
+            db.collection("users").document(senderUid).update(
+                "following", FieldValue.arrayUnion(uid),
+                "followers", FieldValue.arrayUnion(uid)
+            ).await()
+
+            // Mark request as accepted in Firestore 'buddy_requests'
+            val reqSnap = db.collection("buddy_requests")
+                .whereEqualTo("senderUid", senderUid)
+                .whereEqualTo("receiverUid", uid)
+                .get().await()
+
+            for (doc in reqSnap.documents) {
+                db.collection("buddy_requests").document(doc.id).update("status", "accepted").await()
+            }
+
+            // Send notification back to User A
+            val notifRef = db.collection("notifications").document()
+            notifRef.set(
+                AppNotification(
+                    id = notifRef.id,
+                    userId = senderUid,
+                    title = "Buddy Request Accepted! 🎉",
+                    message = "Your buddy request was accepted! You are now connected.",
+                    isRead = false,
+                    timestamp = System.currentTimeMillis()
+                )
+            ).await()
+        }
+        Result.success(Unit)
+    } catch (e: Exception) { Result.failure(e) }
 }

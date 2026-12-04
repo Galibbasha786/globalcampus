@@ -20,12 +20,13 @@ class GeminiRepository {
 
     suspend fun generateResponse(prompt: String): String = withContext(Dispatchers.IO) {
         val apiKey = BuildConfig.GEMINI_API_KEY.trim()
-        if (apiKey.isBlank() || apiKey.startsWith("AIzaSyA_placeholder") || apiKey.length < 20) {
-            return@withContext getStructuredCampusAnswer(prompt)
+        
+        if (apiKey.isBlank() || apiKey.startsWith("AIzaSyA_placeholder") || apiKey.length < 5) {
+            return@withContext "⚠️ Gemini API Key Missing: Please add your Gemini API Key in local.properties (GEMINI_API_KEY=...)\n\n${getStructuredCampusAnswer(prompt)}"
         }
 
-        // Try primary model (gemini-1.5-flash), then fallback (gemini-2.0-flash)
-        val models = listOf("gemini-1.5-flash", "gemini-2.0-flash")
+        val configuredModel = BuildConfig.GEMINI_MODEL.ifBlank { "gemini-3.5-flash-lite" }
+        val models = listOf(configuredModel, "gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro", "gemini-pro")
         var lastErrorMsg: String? = null
 
         val jsonPayload = try {
@@ -98,9 +99,8 @@ class GeminiRepository {
             }
         }
 
-        // If API key had an explicit error (e.g. invalid key or rate limit), let user know
         if (!lastErrorMsg.isNullOrBlank()) {
-            return@withContext "⚠️ Gemini AI Note: $lastErrorMsg\n\n${getStructuredCampusAnswer(prompt)}"
+            return@withContext "⚠️ Gemini API Response (${lastErrorMsg.take(150)})\n\n${getStructuredCampusAnswer(prompt)}"
         }
 
         return@withContext getStructuredCampusAnswer(prompt)

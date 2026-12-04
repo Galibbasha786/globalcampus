@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.globalcampus.support.data.model.AppNotification
 import com.globalcampus.support.data.repository.AuthRepository
+import com.globalcampus.support.data.repository.BuddyRepository
 import com.globalcampus.support.data.repository.NotificationRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.launch
 
 class NotificationsViewModel : ViewModel() {
     private val repo = NotificationRepository()
+    private val buddyRepo = BuddyRepository()
     private val auth = AuthRepository()
     private val _notifications = MutableStateFlow<List<AppNotification>>(emptyList())
     val notifications: StateFlow<List<AppNotification>> = _notifications
@@ -43,13 +45,8 @@ class NotificationsViewModel : ViewModel() {
     fun acceptBuddyRequest(notif: AppNotification) {
         viewModelScope.launch {
             deleteNotification(notif.id)
-            repo.sendNotification(
-                AppNotification(
-                    userId = "all",
-                    title = "Buddy Request Accepted!",
-                    message = "Buddy connection established! You can now start chatting live."
-                )
-            )
+            val senderUid = notif.requestSenderUid.ifBlank { notif.userId }
+            buddyRepo.acceptBuddyConnection(senderUid)
         }
     }
 }

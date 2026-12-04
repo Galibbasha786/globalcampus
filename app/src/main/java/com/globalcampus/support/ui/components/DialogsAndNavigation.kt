@@ -16,13 +16,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.globalcampus.support.ui.navigation.Routes
-import com.globalcampus.support.ui.theme.PrimaryNavy
-import com.globalcampus.support.ui.theme.SecondaryRoyalBlue
+import com.globalcampus.support.ui.theme.CharcoalSlate
+import com.globalcampus.support.ui.theme.VibrantOrange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +31,8 @@ fun GlobalCampusTopBar(
     onMenuClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     onAiClick: (() -> Unit)? = null,
-    onNotificationClick: (() -> Unit)? = null
+    onNotificationClick: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null
 ) {
     TopAppBar(
         title = {
@@ -43,14 +42,16 @@ fun GlobalCampusTopBar(
                         avatarUrl = avatarUrl,
                         name = "Student",
                         size = 32.dp,
-                        showOnlineStatus = true
+                        showOnlineStatus = true,
+                        onClick = onAvatarClick
                     )
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
                     text = title,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
+                    color = CharcoalSlate
                 )
             }
         },
@@ -58,12 +59,12 @@ fun GlobalCampusTopBar(
             when {
                 onBackClick != null -> {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = CharcoalSlate)
                     }
                 }
                 onMenuClick != null -> {
                     IconButton(onClick = onMenuClick) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = PrimaryNavy)
+                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = VibrantOrange)
                     }
                 }
             }
@@ -72,7 +73,7 @@ fun GlobalCampusTopBar(
             if (onNotificationClick != null) {
                 IconButton(onClick = onNotificationClick) {
                     Box {
-                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = PrimaryNavy)
+                        Icon(Icons.Default.Notifications, contentDescription = "Notifications", tint = CharcoalSlate)
                         if (unreadCount > 0) {
                             Box(
                                 modifier = Modifier
@@ -94,7 +95,7 @@ fun GlobalCampusTopBar(
             }
             if (onAiClick != null) {
                 IconButton(onClick = onAiClick) {
-                    Icon(Icons.Default.SmartToy, contentDescription = "AI Advisor", tint = SecondaryRoyalBlue)
+                    Icon(Icons.Default.SmartToy, contentDescription = "AI Advisor", tint = VibrantOrange)
                 }
             }
         },
@@ -144,9 +145,9 @@ fun GlobalCampusBottomBar(
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = SecondaryRoyalBlue,
-                    selectedTextColor = SecondaryRoyalBlue,
-                    indicatorColor = SecondaryRoyalBlue.copy(alpha = 0.15f)
+                    selectedIconColor = VibrantOrange,
+                    selectedTextColor = VibrantOrange,
+                    indicatorColor = VibrantOrange.copy(alpha = 0.15f)
                 )
             )
         }
@@ -165,13 +166,13 @@ fun ConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        title = { Text(title, fontWeight = FontWeight.Bold, color = CharcoalSlate) },
         text = { Text(message) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) MaterialTheme.colorScheme.error else SecondaryRoyalBlue
+                    containerColor = if (isDestructive) MaterialTheme.colorScheme.error else VibrantOrange
                 )
             ) {
                 Text(confirmText, color = Color.White)

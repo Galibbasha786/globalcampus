@@ -19,9 +19,29 @@ class LostFoundRepository {
         return try {
             val snap = db.collection("lostfound").get().await()
             val list = snap.documents.mapNotNull { doc ->
-                val item = doc.toObject(LostFoundItem::class.java)
-                val isRes = doc.getBoolean("isResolved") ?: doc.getBoolean("resolved") ?: false
-                item?.copy(id = doc.id, isResolved = isRes)
+                try {
+                    val item = doc.toObject(LostFoundItem::class.java)
+                    val isRes = doc.getBoolean("isResolved") ?: doc.getBoolean("resolved") ?: false
+                    if (item != null) {
+                        item.copy(id = doc.id, isResolved = isRes)
+                    } else {
+                        LostFoundItem(
+                            id = doc.id,
+                            authorId = doc.getString("authorId") ?: "",
+                            title = doc.getString("title") ?: "",
+                            type = doc.getString("type") ?: "Lost",
+                            category = doc.getString("category") ?: "Personal",
+                            location = doc.getString("location") ?: "",
+                            description = doc.getString("description") ?: "",
+                            contact = doc.getString("contact") ?: "",
+                            imageUrl = doc.getString("imageUrl") ?: "",
+                            isResolved = isRes,
+                            createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis()
+                        )
+                    }
+                } catch (_: Exception) {
+                    null
+                }
             }.sortedByDescending { it.createdAt }
 
             if (list.isEmpty()) Result.success(sampleItems) else Result.success(list)

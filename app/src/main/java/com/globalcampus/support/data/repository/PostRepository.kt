@@ -38,8 +38,8 @@ class PostRepository {
             id = ref.id,
             authorId = uid,
             authorName = authorName,
-            type = type,
-            category = category,
+            type = type.ifBlank { "community" },
+            category = category.ifBlank { "General" },
             title = title,
             body = body,
             imageUrl = imageUrl,
@@ -50,15 +50,33 @@ class PostRepository {
         Result.success(ref.id)
     } catch (e: Exception) { Result.failure(e) }
 
-    // ---------- Read (In-Memory Sort prevents Firestore Composite Index Requirement) ----------
+    // ---------- Read (Safe Firestore Fetch with In-Memory Mapping) ----------
     suspend fun getPosts(type: String): Result<List<Post>> = try {
-        val snap = db.collection("posts")
-            .whereEqualTo("type", type)
-            .get().await()
+        val snap = db.collection("posts").get().await()
 
         val posts = snap.documents.mapNotNull { doc ->
-            doc.toObject(Post::class.java)?.copy(id = doc.id)
-        }.sortedByDescending { it.createdAt }
+            try {
+                val p = doc.toObject(Post::class.java)
+                if (p != null) {
+                    p.copy(id = doc.id)
+                } else {
+                    Post(
+                        id = doc.id,
+                        authorId = doc.getString("authorId") ?: "",
+                        authorName = doc.getString("authorName") ?: "Student",
+                        type = doc.getString("type") ?: "community",
+                        category = doc.getString("category") ?: "General",
+                        title = doc.getString("title") ?: "",
+                        body = doc.getString("body") ?: "",
+                        imageUrl = doc.getString("imageUrl") ?: "",
+                        createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis()
+                    )
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }.filter { type.isBlank() || it.type.equals(type, ignoreCase = true) || it.type.isBlank() }
+         .sortedByDescending { it.createdAt }
 
         Result.success(posts)
     } catch (e: Exception) { Result.failure(e) }

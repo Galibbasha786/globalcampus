@@ -6,5 +6,6 @@ data class AppNotification(
     val title: String = "",
     val message: String = "",
     val timestamp: Long = System.currentTimeMillis(),
-    val isRead: Boolean = false
+    val isRead: Boolean = false,
+    val requestSenderUid: String = ""
 )
